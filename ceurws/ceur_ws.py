@@ -242,18 +242,40 @@ class Volume(JSONAble):
         dateTo = None
         if dateStr is None:
             return None, None
-        # normalize certain foreign language month names that occur regularly
-        if "novembro" in dateStr.lower():
-            dateStr = dateStr.lower().replace("novembro", "november")
+        # normalize certain foreign language and misspelled month names that occur regularly
+        monthNames = {
+            "avril": "April",
+            "septembre": "September",
+            "oktober": "October",
+            "ottobre": "October",
+            "outubro": "October",
+            "novembro": "November",
+            "noviembre": "November",
+            "decembeer": "December",
+            "diciembre": "December",
+        }
+        for name, month in monthNames.items():
+            dateStr = re.sub(rf"\b{name}\b", month, dateStr, flags=re.IGNORECASE)
         loctimeParts = re.split("[,)(]", dateStr)
         if re.fullmatch(r"\d{4}", loctimeParts[-1].strip()):
             year = loctimeParts[-1].strip()
             rawDate = loctimeParts[-2].strip()
+            dateSeparator = "[-–—‐&]+| to | and "
+            months = "|".join([*calendar.month_name[1:], *calendar.month_abbr[1:], "Sept"])
+            dateMatch = re.search(rf"\b({months})\W+\d.*|\d.*\b({months})\b.*", rawDate, flags=re.IGNORECASE)
+            if dateMatch:
+                # ignore location text in front of the date e.g. "France December 11-13"
+                # unless it ends with a number e.g. "Paris 13 June 5"
+                if all(len(re.findall(r"\d+", part)) == 1 for part in re.split(dateSeparator, dateMatch.group())):
+                    rawDate = dateMatch.group()
+            else:
+                # numeric month e.g. "06 29-30"
+                rawDate = re.sub(r"^(0?[1-9]|1[0-2]) (?=\d)", lambda m: f"{calendar.month_name[int(m[1])]} ", rawDate)
             if len(loctimeParts) >= 3 and loctimeParts[-3].lower().strip() in [
                 cn.lower() for cn in calendar.month_name
             ]:
                 rawDate = f"{loctimeParts[-3]} {rawDate}"
-            dateParts: list = re.split("[-–‐&]| to | and ", rawDate)
+            dateParts: list = re.split(dateSeparator, rawDate)
             try:
                 if len(dateParts) == 1:
                     dateFrom = dateutil.parser.parse(f"{dateParts[0]} {year}")
@@ -262,9 +284,9 @@ class Volume(JSONAble):
                     dateParts.sort(key=lambda r: len(r), reverse=True)
                     dateOne = dateutil.parser.parse(f"{dateParts[0]} {year}")
                     if len(dateParts[-1].strip()) <= 4:
-                        dayMonthParts = dateParts[0].split(" ")
-                        dayMonthParts.sort(key=lambda r: len(r), reverse=True)
-                        endDate = dayMonthParts[0] + dateParts[1]
+                        # the month is the longest part that does not start with a digit
+                        dayMonthParts = [part for part in dateParts[0].split() if not part[0].isdigit()]
+                        endDate = max(dayMonthParts, key=len) + dateParts[1]
                         dateTwo = dateutil.parser.parse(f"{endDate} {year}")
                     else:
                         dateTwo = dateutil.parser.parse(f"{dateParts[1]} {year}")

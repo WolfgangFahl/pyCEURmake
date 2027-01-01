@@ -235,6 +235,45 @@ class TestVolume(Basetest):
                 self.assertEqual(expectedCity, vol.cityWikidataId)
                 self.assertEqual(expectedCountry, vol.countryWikidataId)
 
+    def test_extractDates(self):
+        """
+        tests extractDates
+        """
+        test_params = [
+            # see https://github.com/WolfgangFahl/pyCEURmake/issues/107
+            ("Khmelnytskyi, Ukraine on July 4, 2025", "2025-07-04", "2025-07-04"),
+            ("Paris, France December 11-13, 2024", "2024-12-11", "2024-12-13"),
+            ("Bolzano, Italy, November 28—29, 2024", "2024-11-28", "2024-11-29"),
+            ("Rome, Italy, May 24th and 25th, 2024", "2024-05-24", "2024-05-25"),
+            ("Kyiv, Ukraine, Decembeer 20 - 21, 2023", "2023-12-20", "2023-12-21"),
+            ("Kuala Lumpur, Malaysia, 06 29-30, 2024", "2024-06-29", "2024-06-30"),
+            ("Hybrid Event, Honolulu, HI, USA, May 11--16, 2024", "2024-05-11", "2024-05-16"),
+            ("Lyon, France; August 29th-31st, 2023", "2023-08-29", "2023-08-31"),
+            ("Jaen, Spain, Septembre 26, 2023", "2023-09-26", "2023-09-26"),
+            ("Macao, S.A.R. China; August 20, 2023", "2023-08-20", "2023-08-20"),
+            ("Hildesheim (Germany), Oktober 5-7th, 2022", "2022-10-05", "2022-10-07"),
+            # not a single date range
+            ("Leicester, United Kingdom, July 18, 2023 and June 21, 2023", None, None),
+            # other formats
+            ("Brixen-Bressanone, Italy 8-10 June, 2007", "2007-06-08", "2007-06-10"),
+            ("Berlin, Germany, 5-7 of June, 2015", "2015-06-05", "2015-06-07"),
+            ("Berlin, Germany, Sept. 30 - October 2, 2015", "2015-09-30", "2015-10-02"),
+            # two months
+            ("Cagliari, Sardinia, Italy, September, June 22, 2008", None, None),
+            # no day or no month
+            ("Virtual Event May, 2021", None, None),
+            ("Online, 05-07, 2024", None, None),
+            # not clear which number is the day
+            ("Paris 13 June 5, 2015", None, None),
+            ("Paris 13 June 15-17, 2015", None, None),
+        ]
+        for param in test_params:
+            with self.subTest("Tests extractDates on", param=param):
+                loctime, expectedDateFrom, expectedDateTo = param
+                dateFrom, dateTo = Volume(number=1).extractDates(loctime)
+                self.assertEqual(expectedDateFrom, dateFrom and dateFrom.isoformat())
+                self.assertEqual(expectedDateTo, dateTo and dateTo.isoformat())
+
     def test_resolveLoctime_virtual_events(self):
         """
         test extraction of virtual event information
